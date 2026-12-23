@@ -1,0 +1,27 @@
+.ar-wrap{max-width:980px;text-align:right}
+.ar-card{background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin:14px 0}
+.ar-status{border-right:4px solid #dba617}.ar-status.ar-ok{border-right-color:#00a32a}
+.ar-state{font-size:15px;font-weight:600;margin:4px 0}
+.ar-env{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0 2px;color:#50575e}.ar-env li{margin:0}
+.ar-panel{background:#fff;border:1px solid #c3c4c7;border-top:0;padding:8px 20px 20px}
+.ar-js .ar-panel{display:none}.ar-js .ar-panel.is-on{display:block}
+.ar-js .ar-save{display:none}.ar-js .ar-save.is-on{display:block}
+.ar-field{margin:18px 0;max-width:780px;border:0;padding:0}
+.ar-field>label,.ar-label,.ar-field legend{display:block;font-weight:600;margin-bottom:5px}
+.ar-field input[type=text],.ar-field textarea{width:100%;max-width:100%}
+.ar-field .ar-check{font-weight:600}
+.ar-row{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.ar-row .ar-col-label{flex:1 1 34%;min-width:0}.ar-row .ar-col-value,.ar-row .ar-col-url{flex:2 1 60%;min-width:0}
+.ar-hours{flex-wrap:wrap;border-bottom:1px solid #f0f0f1;padding-bottom:8px}.ar-days{display:flex;flex-wrap:wrap;gap:4px 12px;flex:1 1 380px}
+.ar-field input.ar-time{width:84px;direction:ltr}
+.ar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ar-error{color:#b32d2e;font-weight:600;margin:5px 0}
+.ar-inline{display:inline-block;margin:0}
+.ar-steps>li{margin-bottom:18px}.ar-steps .button{margin-top:6px}
+.ar-diff th[scope]{width:20%}.ar-diff td{width:40%;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start}
+.ar-wrap .widefat th,.ar-wrap .widefat td{text-align:right}
+.ar-res{margin-top:10px}.ar-res td:first-child{width:90px;font-weight:600}
+.ar-pass td:first-child{color:#007017}.ar-fail td:first-child{color:#b32d2e}.ar-warn td:first-child{color:#8a6100}
+.ar-res pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;max-height:260px;overflow:auto;background:#f6f7f7;padding:8px}
+.ar-urls{width:100%;max-width:780px}.ar-credit{color:#50575e}
+@media(max-width:600px){.ar-row{flex-wrap:wrap}.ar-row .ar-col-label,.ar-row .ar-col-value,.ar-row .ar-col-url{flex-basis:100%}}
