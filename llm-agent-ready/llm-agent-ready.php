@@ -3,7 +3,7 @@
  * Plugin Name:       Agent Ready
  * Plugin URI:        https://www.lorca.co.il
  * Description:       מכין את האתר לסוכני AI: גרסאות Markdown לדפים, agents.md, Agent Skill, קטלוגים, כותרות Link, כלי WebMCP לקריאה בלבד ונתונים מובנים. כל נתוני האתר נשמרים במסך ההגדרות ולא בקוד.
- * Version:           3.1.2
+ * Version:           3.1.3
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Lorca Digital
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const VERSION = '3.1.2';
+const VERSION = '3.1.3';
 const REPO    = 'yoav-lorca/agent-ready';
 const FILE    = __FILE__;
 
