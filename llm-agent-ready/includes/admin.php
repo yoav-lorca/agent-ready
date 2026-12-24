@@ -590,6 +590,7 @@ class Admin {
 			'webmcp_search' => 'חיפוש מוצרים בחנות, או חיפוש עמודים באתר רגיל.',
 			'llms_txt'      => 'לאתר שבו תוסף ה-SEO מייצר את llms.txt. אם הקובץ מנוהל בתוסף הזה, ההפניה פעילה תמיד.',
 			'static_files'  => 'כותב עותקים של קובצי הגילוי בתיקיית well-known, כדי שיענו מהר גם בשרת חלש. הקבצים נמחקים בכיבוי התוסף.',
+			'fast_404'      => 'לשרת חלש: כתובות גילוי שלא קיימות באתר מקבלות תשובה מיידית, בלי לטעון את וורדפרס. נכתב קובץ htaccess בתיקיית well-known בלבד, אחרי בדיקה שאף תוסף אחר לא מגיש אותן. אם מתקינים אחר כך תוסף התחברות לסוכנים (OAuth או MCP), צריך לכבות ולהפעיל שוב.',
 			'htaccess_link' => 'לאתרים עם WP Rocket שבהם הכותרות לא מופיעות בעמודים מהמטמון. התוסף בודק את האתר אחרי השינוי ומבטל אותו אם משהו השתבש.',
 		);
 		foreach ( $help as $k => $h ) {
@@ -598,6 +599,10 @@ class Admin {
 		$note = get_option( 'ar_htaccess_note' );
 		if ( $note ) {
 			echo '<div class="notice notice-warning inline"><p>כותרות דרך htaccess: ' . esc_html( $note ) . '</p></div>';
+		}
+		$note = get_option( 'ar_fast_404_note' );
+		if ( $note ) {
+			echo '<div class="notice notice-warning inline"><p>תשובה מהירה לכתובות חסרות: ' . esc_html( $note ) . '</p></div>';
 		}
 		foreach ( (array) get_option( 'ar_static_foreign', array() ) as $file ) {
 			echo '<div class="notice notice-warning inline"><p>קיים בשרת קובץ שהתוסף לא יצר, ולכן לא נגענו בו: <code dir="ltr">' . esc_html( $file ) . '</code></p></div>';
