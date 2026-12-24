@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.3 – 2026-12-24
+
+- "Check again" on the Updates screen asks GitHub right away instead of using a copy that may be six hours old.
+- Yoast SEO's schema aggregation endpoint is listed in the AI catalog and the API catalog when it is turned on.
+
 ## 3.1.2 – 2026-12-24
 
 - The plugin can build and manage `/llms.txt`. Titles and descriptions come from Yoast SEO, Rank Math or AIOSEO, or from WordPress when no SEO plugin is active, and can be edited or left out per page on the settings screen. Off by default on sites that already use the plugin.
