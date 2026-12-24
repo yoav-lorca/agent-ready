@@ -195,7 +195,10 @@
 			else if (miss.length) add('warn', 'עמוד תקין, אבל חסר בו ' + miss.join(' ו') + '. ייתכן שזה עותק ישן מהמטמון: ' + nice(u));
 			else add('pass', 'עמוד HTML תקין: ' + nice(u));
 			if (i === 0 && C.live && C.on.links) {
-				if (/rel="?describedby|rel="?sitemap/.test(r.link)) add('pass', 'כותרות Link מופיעות בדף הבית.');
+				/* Ask again: only the copy from the cache shows whether visitors' pages carry the headers. */
+				var has = function (x) { return /rel="?describedby|rel="?sitemap/.test(x.link); }, again = await get(u, HTML); again = await get(u, HTML);
+				if (has(r) && has(again)) add('pass', 'כותרות Link מופיעות בדף הבית.');
+				else if (has(r)) add('warn', 'כותרות Link נעלמות כשדף הבית מגיע מהמטמון. כדאי להפעיל "כותרות Link דרך htaccess" בלשונית היכולות.');
 				else add('warn', 'כותרות Link לא מופיעות בדף הבית. אם יש WP Rocket, אפשר להפעיל "כותרות Link דרך htaccess" בלשונית היכולות.');
 			}
 		}
