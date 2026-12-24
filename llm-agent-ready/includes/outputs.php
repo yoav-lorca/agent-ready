@@ -164,6 +164,9 @@ class Outputs {
 			} else {
 				$add( 'api', 'Public read-only API', 'application/linkset+json', '/.well-known/api-catalog', 'WordPress REST API for public content.' );
 			}
+			if ( Env::schema_api() ) {
+				$add( 'schema', 'Structured data feed', 'application/json', Env::schema_api(), 'Schema.org data of the site, collected by Yoast SEO (read-only).' );
+			}
 		}
 		$cat = array(
 			'specVersion' => '1.0',
@@ -227,18 +230,20 @@ MD;
 
 	public static function api_catalog() {
 		$base = self::api_base() . '/';
-		return wp_json_encode(
+		$set  = array(
 			array(
-				'linkset' => array(
-					array(
-						'anchor'       => $base,
-						'service-desc' => array( array( 'href' => $base, 'type' => 'application/json' ) ),
-						'service-doc'  => array( array( 'href' => home_url( '/docs/api' ), 'type' => 'text/markdown' ) ),
-					),
-				),
+				'anchor'       => $base,
+				'service-desc' => array( array( 'href' => $base, 'type' => 'application/json' ) ),
+				'service-doc'  => array( array( 'href' => home_url( '/docs/api' ), 'type' => 'text/markdown' ) ),
 			),
-			self::JSON
 		);
+		if ( Env::schema_api() ) {
+			$set[] = array(
+				'anchor'      => home_url( Env::schema_api() ),
+				'service-doc' => array( array( 'href' => 'https://developer.yoast.com/features/schema/', 'type' => 'text/html' ) ),
+			);
+		}
+		return wp_json_encode( array( 'linkset' => $set ), self::JSON );
 	}
 
 	public static function not_found() {

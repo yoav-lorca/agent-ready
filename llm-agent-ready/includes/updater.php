@@ -60,7 +60,8 @@ class Updater {
 		if ( plugin_basename( FILE ) !== $file ) {
 			return $update;
 		}
-		$l = self::latest();
+		// "Check again" on the Updates screen asks GitHub now instead of using the six-hour copy.
+		$l = self::latest( isset( $_GET['force-check'] ) && is_admin() && current_user_can( 'update_plugins' ) );
 		return $l ? array(
 			'slug'         => 'llm-agent-ready',
 			'version'      => $l['version'],

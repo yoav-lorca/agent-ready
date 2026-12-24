@@ -65,6 +65,15 @@ class Env {
 		return self::robots_blocks( '/wp-json/wp/v2/search' ) ? '' : 'rest';
 	}
 
+	/** Yoast's schema aggregation endpoint, when the site owner turned it on. Path or ''. */
+	public static function schema_api() {
+		if ( 'Yoast' !== self::seo() || ! class_exists( 'WPSEO_Options' ) || true !== \WPSEO_Options::get( 'enable_schema_aggregation_endpoint', false ) ) {
+			return '';
+		}
+		$path = '/wp-json/yoast/v1/schema-aggregator/get-schema/' . ( self::woo() ? 'product' : 'page' );
+		return self::robots_blocks( $path ) ? '' : $path;
+	}
+
 	/** A real robots.txt file makes WordPress' own output irrelevant. */
 	public static function robots_file() {
 		return is_file( ABSPATH . 'robots.txt' );

@@ -20,7 +20,7 @@ class Sync {
 	}
 
 	private static function signature() {
-		return is_live() ? md5( VERSION . '|' . wp_json_encode( Settings::raw() ) . '|' . Env::api_mode() . '|' . Env::sitemap() . '|' . home_url() ) : 'standby';
+		return is_live() ? md5( VERSION . '|' . wp_json_encode( Settings::raw() ) . '|' . Env::api_mode() . Env::schema_api() . '|' . Env::sitemap() . '|' . home_url() ) : 'standby';
 	}
 
 	public static function maybe() {
