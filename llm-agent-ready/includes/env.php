@@ -111,6 +111,10 @@ class Env {
 		if ( 'schema' === $cap ) {
 			return $s['schema']['enabled'] && $s['schema']['id'] && $s['schema']['type'];
 		}
+		if ( 'llms' === $cap || ( 'llms_txt' === $cap && $s['llms']['enabled'] ) ) {
+			// llms: the plugin builds the file. llms_txt: a file exists and may be linked to.
+			return (bool) $s['llms']['enabled'];
+		}
 		if ( empty( $s['features'][ $cap ] ) ) {
 			return false;
 		}

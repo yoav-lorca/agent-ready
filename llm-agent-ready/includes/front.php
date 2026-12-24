@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Everything a visitor or an agent can reach. */
 class Front {
 
-	const NO_STORE = array( 'Vary: Accept', 'X-Accel-Expires: 0', 'Cache-Control: no-store, private, max-age=0', 'CDN-Cache-Control: no-store', 'Cloudflare-CDN-Cache-Control: no-store' );
+	const NO_STORE = array( 'Vary: Accept', 'X-Accel-Expires: 0', 'Cache-Control: no-store, private, max-age=0', 'Expires: Thu, 01 Jan 1970 00:00:00 GMT', 'CDN-Cache-Control: no-store', 'Cloudflare-CDN-Cache-Control: no-store', 'cf-edge-cache: no-cache' );
 
 	private static $in_yoast = false;
 
@@ -48,10 +48,20 @@ class Front {
 		header( 'Content-Type: ' . $type . '; charset=UTF-8' );
 		header( 'Access-Control-Allow-Origin: *' );
 		foreach ( $headers as $h ) {
-			header( $h, false );
+			// Cache headers must stand alone: a second value could win. Link and Vary may repeat.
+			header( $h, 1 === preg_match( '/^(Cache-Control|Expires|X-Accel-Expires|CDN-Cache-Control|Cloudflare-CDN-Cache-Control|cf-edge-cache):/i', $h ) );
 		}
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput -- Markdown / JSON, never sent as text/html.
 		exit;
+	}
+
+	/**
+	 * Agent files: five minutes. Without an explicit Expires header, Apache's mod_expires may add
+	 * 30 days, and a server cache such as Engintron would keep serving an old phone number.
+	 */
+	private static function short_cache() {
+		$ttl = (int) apply_filters( 'agent_ready_file_ttl', 5 * MINUTE_IN_SECONDS );
+		return array( 'X-Accel-Expires: ' . $ttl, 'Cache-Control: public, max-age=' . $ttl, 'Expires: ' . gmdate( 'D, d M Y H:i:s', time() + $ttl ) . ' GMT' );
 	}
 
 	/* ---------- Token (one hour) for previews and for the safety probe ---------- */
@@ -105,7 +115,7 @@ class Front {
 		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
 		$r   = Outputs::resolve( rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ) );
 		if ( $r ) {
-			self::send( $r[0], $r[1], 200, $r[2] );
+			self::send( $r[0], $r[1], 200, array_merge( $r[2], self::short_cache() ) );
 		}
 	}
 
@@ -139,7 +149,6 @@ class Front {
 			$body = Markdown::post( get_queried_object_id() );
 		}
 		if ( null !== $body ) {
-			header_remove( 'cf-edge-cache' );
 			self::send( $body, 'text/markdown', $status, self::NO_STORE );
 		}
 	}

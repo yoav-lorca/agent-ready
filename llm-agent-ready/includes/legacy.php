@@ -81,6 +81,19 @@ class Legacy {
 		if ( 0 === strpos( $new, rtrim( $txt ) ) ) {
 			return trim( substr( $new, strlen( rtrim( $txt ) ) ) );
 		}
+		// Lines placed inside the "*" group: the same rules in a group of their own mean the same.
+		$old = explode( "\n", trim( $txt ) );
+		$add = array();
+		foreach ( explode( "\n", trim( $new ) ) as $l ) {
+			if ( $old && $old[0] === $l ) {
+				array_shift( $old );
+			} elseif ( '' !== trim( $l ) ) {
+				$add[] = trim( $l );
+			}
+		}
+		if ( ! $old && $add ) {
+			return "User-agent: *\n" . implode( "\n", $add );
+		}
 		$notes[] = 'הגרסה הישנה משנה את robots.txt באופן שאי אפשר להעתיק אוטומטית. צריך להעתיק ידנית את ההנחיות לשדה "תוספת ל-robots.txt".';
 		return '';
 	}
@@ -196,7 +209,19 @@ class Legacy {
 		if ( '' !== $in['robots_txt'] && Env::robots_file() ) {
 			$notes[] = 'קיים בשרת קובץ robots.txt פיזי, והוא זה שמוגש. התוספת נשמרת בהגדרות, אבל תשפיע רק אם הקובץ יימחק.';
 		}
-		return array( Settings::clean( $in ), $notes );
+		$out = Settings::clean( $in );
+		if ( function_exists( 'ar_llms_txt' ) && ( new \ReflectionFunction( 'ar_llms_txt' ) )->getFileName() === self::active() ) {
+			// This version builds llms.txt by itself: keep the same sections and entries.
+			$out['llms']['enabled']   = true;
+			$out['llms']['only_lang'] = function_exists( 'ar_llms_is_hebrew' );
+			try {
+				$out['llms'] = Settings::clean_llms( Llms::from_text( (string) ar_llms_txt(), $out['llms'] ) );
+			} catch ( \Throwable $e ) {
+				$notes[] = 'לא ניתן היה לקרוא את llms.txt של הגרסה הישנה, ולכן רשימת העמודים היא ברירת המחדל. צריך לעבור עליה.';
+			}
+			$notes[]                  = 'הגרסה הישנה בונה את llms.txt בעצמה, ולכן הניהול שלו עובר לתוסף עם אותם עמודים. אפשר לערוך אותו בלשונית "קובץ llms.txt".';
+		}
+		return array( $out, $notes );
 	}
 
 	private static function schema( $s, $src, &$notes ) {

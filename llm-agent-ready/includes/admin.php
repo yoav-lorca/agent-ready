@@ -202,6 +202,36 @@ class Admin {
 			case 'token':
 				wp_send_json_success( Front::make_token() );
 				break;
+			case 'llms_sections':
+			case 'llms_items':
+			case 'llms_preview':
+				$in   = isset( $_POST['ar'] ) && is_array( $_POST['ar'] ) ? wp_unslash( $_POST['ar'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Settings::clean().
+				$all  = Settings::clean( $in );
+				$what = sanitize_key( $_POST['do'] );
+				if ( 'llms_sections' === $what ) {
+					wp_send_json_success( Llms::with( $all['llms'], array( Llms::class, 'sections' ) ) );
+				}
+				if ( 'llms_items' === $what ) {
+					$sec = Llms::with( $all['llms'], array( Llms::class, 'sections' ) )[ Settings::text( wp_unslash( $_POST['section'] ?? '' ) ) ] ?? null;
+					$sec ? wp_send_json_success(
+						Llms::with(
+							$all['llms'],
+							function () use ( $sec ) {
+								return Llms::items( $sec );
+							}
+						)
+					) : wp_send_json_error( 'האזור לא נמצא.' );
+				}
+				$all['llms']['enabled'] = true;
+				add_filter(
+					'agent_ready_settings',
+					function () use ( $all ) {
+						return $all;
+					},
+					1
+				);
+				wp_send_json_success( Llms::build() );
+				break;
 			case 'enable':
 				if ( ! is_live() ) {
 					wp_send_json_error( 'אפשר להפעיל רק אחרי שהתוסף נכנס לפעולה.' );
@@ -237,7 +267,7 @@ class Admin {
 		wp_enqueue_script( 'agent-ready' );
 		$s     = Settings::raw();
 		$paths = array();
-		foreach ( array( 'agents_md' => array( '/agents.md', '/llms.md' ), 'skill' => array( Outputs::skill_path(), '/.well-known/agent-skills/index.json' ), 'ai_catalog' => array( '/.well-known/ai-catalog.json', '/.well-known/ard.json' ), 'api_docs' => array( '/.well-known/api-catalog', '/docs/api' ), 'md_urls' => array( '/index.md' ) ) as $cap => $list ) {
+		foreach ( array( 'agents_md' => array( '/agents.md', '/llms.md' ), 'skill' => array( Outputs::skill_path(), '/.well-known/agent-skills/index.json' ), 'ai_catalog' => array( '/.well-known/ai-catalog.json', '/.well-known/ard.json' ), 'api_docs' => array( '/.well-known/api-catalog', '/docs/api' ), 'md_urls' => array( '/index.md' ), 'llms' => array( '/llms.txt' ) ) as $cap => $list ) {
 			if ( Env::on( $cap ) ) {
 				$paths = array_merge( $paths, $list );
 			}
@@ -268,10 +298,11 @@ class Admin {
 						'schema' => (bool) Env::on( 'schema' ),
 						'webmcp' => Env::on( 'webmcp_info' ) || Env::on( 'webmcp_search' ),
 						'links'  => Env::on( 'link_headers' ),
-						'llms'   => Env::on( 'llms_txt' ),
+						'llms'   => Env::on( 'llms_txt' ) && ! Env::on( 'llms' ),
 						'md'     => Env::on( 'md_urls' ),
 					),
 					'sitemap'     => Env::sitemap(),
+					'llmsFile'    => Env::on( 'llms' ) && Llms::file_exists(),
 				)
 			) . ';'
 		);
@@ -374,6 +405,7 @@ class Admin {
 			'usage'    => 'שימוש באתר',
 			'skill'    => 'סוכנים וכלים',
 			'schema'   => 'נתונים מובנים',
+			'llms'     => 'קובץ llms.txt',
 			'features' => 'יכולות',
 			'checks'   => 'בדיקות',
 			'data'     => 'גיבוי והיסטוריה',
@@ -389,7 +421,11 @@ class Admin {
 		if ( Legacy::active() ) {
 			self::tab_move();
 		}
-		self::form( self::$form ? self::$form : Settings::raw() );
+		$s = self::$form ? self::$form : Settings::raw();
+		if ( ! self::$form && ! Settings::exists() ) {
+			$s['llms']['enabled'] = true; // Offered on a new site; nothing happens before saving.
+		}
+		self::form( $s );
 		self::tab_checks();
 		self::tab_data();
 	}
@@ -540,6 +576,8 @@ class Admin {
 		self::err( 'schema.extra' );
 		echo '<p class="description">לשדות של schema.org שאין להם מקום למעלה. בדרך כלל נשאר ריק.</p></div></section>';
 
+		self::tab_llms( $s );
+
 		echo '<section class="ar-panel" data-panel="features"><h2>יכולות</h2><p>יכולת שאין לה נתונים או שאינה מתאימה לאתר נשארת כבויה גם כשהמתג פעיל.</p>';
 		$help = array(
 			'md_urls'       => 'כל עמוד ומוצר זמינים גם כטקסט נקי, בתוספת .md לכתובת.',
@@ -550,7 +588,7 @@ class Admin {
 			'link_headers'  => 'עוזר לסוכנים למצוא את הקבצים.',
 			'webmcp_info'   => 'כלי לקריאה בלבד בתוך הדפדפן.',
 			'webmcp_search' => 'חיפוש מוצרים בחנות, או חיפוש עמודים באתר רגיל.',
-			'llms_txt'      => 'מפנה לקובץ שתוסף ה-SEO מייצר. יש לכבות אם אין באתר llms.txt.',
+			'llms_txt'      => 'לאתר שבו תוסף ה-SEO מייצר את llms.txt. אם הקובץ מנוהל בתוסף הזה, ההפניה פעילה תמיד.',
 			'static_files'  => 'כותב עותקים של קובצי הגילוי בתיקיית well-known, כדי שיענו מהר גם בשרת חלש. הקבצים נמחקים בכיבוי התוסף.',
 			'htaccess_link' => 'לאתרים עם WP Rocket שבהם הכותרות לא מופיעות בעמודים מהמטמון. התוסף בודק את האתר אחרי השינוי ומבטל אותו אם משהו השתבש.',
 		);
@@ -574,6 +612,25 @@ class Admin {
 		self::field( $s, 'alert_email', 'ריק: המייל של מנהל האתר. לשם נשלחת התראה אם עמוד הוגש לגולשים כ-Markdown.' );
 		self::toggle( $s, 'delete_data', 'כבוי: ההגדרות נשארות באתר גם אחרי מחיקת התוסף.' );
 		echo '</section><p class="ar-save"><button class="button button-primary">שמירה</button> <span class="description">לפני השמירה תוצג רשימת השינויים לאישור.</span></p></form>';
+	}
+
+	private static function tab_llms( $s ) {
+		$l   = $s['llms'];
+		$seo = Env::seo();
+		echo '<section class="ar-panel" data-panel="llms"><h2>קובץ llms.txt</h2><p>תוכן העניינים של האתר עבור סוכני AI. הכותרות והתיאורים נלקחים ' . ( $seo ? 'מ-' . esc_html( $seo ) : 'מוורדפרס' ) . ' ומתעדכנים לבד. טקסט שעורכים כאן נשמר ולא משתנה יותר, והשינוי לא משפיע על העמוד עצמו או על תוסף ה-SEO.</p>';
+		if ( Llms::file_exists() ) {
+			echo '<div class="notice notice-warning inline"><p>בשרת קיים קובץ llms.txt פיזי, והוא זה שמוגש. כדי שהקובץ של התוסף יוצג, צריך לכבות את יצירת llms.txt בתוסף ה-SEO, או למחוק את הקובץ מהתיקייה הראשית.</p></div>';
+		}
+		self::toggle( $s, 'llms.enabled', 'כבוי: התוסף לא מגיש llms.txt, והקובץ של תוסף ה-SEO נשאר כמו שהוא.' );
+		self::field( $s, 'llms.title', 'ריק: ' . Llms::default_title() );
+		self::field( $s, 'llms.summary', 'ריק: ' . Llms::default_summary(), 3 );
+		self::field( $s, 'llms.notes', 'טקסט חופשי שמופיע לפני הרשימות. אפשר לכתוב Markdown. ריק: ללא תוספת.', 3 );
+		self::toggle( $s, 'llms.only_lang', 'משמיט עמודים בשפות אחרות, לפי Polylang או WPML. באתר בעברית מושמטים גם פריטים בלי אף מילה בעברית בכותרת, ולכן בחנות עם שמות מוצרים באנגלית כדאי להשאיר כבוי.' );
+		foreach ( array( 'sections', 'items' ) as $k ) {
+			echo '<input type="hidden" id="ar-llms-' . esc_attr( $k ) . '" name="ar[llms][' . esc_attr( $k ) . ']" value="' . esc_attr( (string) wp_json_encode( (object) $l[ $k ], JSON_UNESCAPED_UNICODE ) ) . '">';
+		}
+		echo '<h3>אזורים ועמודים</h3><p>מסמנים מה להציג, ולוחצים על "עמודים" כדי לערוך כותרת ותיאור או להוציא עמוד מהקובץ.</p><div id="ar-llms-ui" aria-live="polite"><p>טוען...</p></div>';
+		echo '<p><button type="button" class="button" id="ar-llms-preview">תצוגה מקדימה של הקובץ</button> <span class="description">מציג גם שינויים שעוד לא נשמרו.</span></p><pre id="ar-llms-out" class="ar-pre" dir="auto" hidden></pre></section>';
 	}
 
 	private static function tab_checks() {
@@ -600,7 +657,7 @@ class Admin {
 
 		echo '<h3>ניקוי מטמון אחרי שינוי הגדרות</h3><p>מטמון WP Rocket מתנקה לבד. אם האתר מאחורי Cloudflare, מנקים שם את הכתובות האלה (Caching, ואז Custom Purge):</p>';
 		$urls = array( home_url( '/' ) );
-		foreach ( array( 'agents_md' => array( '/agents.md', '/llms.md' ), 'skill' => array( Outputs::skill_path(), '/.well-known/agent-skills/index.json' ), 'ai_catalog' => array( '/.well-known/ai-catalog.json', '/.well-known/ard.json' ), 'api_docs' => array( '/docs/api', '/.well-known/api-catalog' ), 'md_urls' => array( '/index.md' ) ) as $cap => $list ) {
+		foreach ( array( 'agents_md' => array( '/agents.md', '/llms.md' ), 'skill' => array( Outputs::skill_path(), '/.well-known/agent-skills/index.json' ), 'ai_catalog' => array( '/.well-known/ai-catalog.json', '/.well-known/ard.json' ), 'api_docs' => array( '/docs/api', '/.well-known/api-catalog' ), 'md_urls' => array( '/index.md' ), 'llms' => array( '/llms.txt' ) ) as $cap => $list ) {
 			if ( Env::on( $cap ) ) {
 				$urls = array_merge( $urls, array_map( 'home_url', $list ) );
 			}

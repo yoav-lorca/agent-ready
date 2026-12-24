@@ -153,7 +153,7 @@ class Outputs {
 			$add( 'agent-guide', 'Agent guide', 'text/markdown', '/agents.md', 'When and how AI agents should use this site.' );
 		}
 		if ( Env::on( 'llms_txt' ) ) {
-			$add( 'llms', 'llms.txt index', 'text/plain', '/llms.txt', Env::woo() ? 'Index of the pages and products of the site.' : 'Index of the main pages of the site.' );
+			$add( 'llms', 'llms.txt index', 'text/plain', '/llms.txt', Env::woo() && ! Env::on( 'llms' ) ? 'Index of the pages and products of the site.' : 'Index of the main pages of the site.' );
 		}
 		if ( Env::on( 'skill' ) ) {
 			$add( 'skill', 'Agent skill', 'text/markdown', self::skill_path(), $s['skill_desc'] );
@@ -388,6 +388,8 @@ MD;
 			case '/agents.md':
 			case '/llms.md':
 				return Env::on( 'agents_md' ) ? array( self::agents_md(), $md, array() ) : null;
+			case '/llms.txt':
+				return Env::on( 'llms' ) ? array( Llms::text(), 'text/plain', array() ) : null;
 			case '/docs/api':
 			case '/docs/api/':
 				return Env::on( 'api_docs' ) ? array( self::api_doc(), $md, array() ) : null;

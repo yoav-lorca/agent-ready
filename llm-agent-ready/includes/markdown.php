@@ -103,6 +103,18 @@ class Markdown {
 		return $out . "- Buy: open the product page (the user adds to cart and checks out).\n\n";
 	}
 
+	/** The language of this post: on a multilingual site it is not always the site's language. */
+	private static function language( $post ) {
+		$l = '';
+		if ( function_exists( 'pll_get_post_language' ) ) {
+			$l = (string) pll_get_post_language( $post->ID, 'locale' );
+		} elseif ( defined( 'ICL_SITEPRESS_VERSION' ) ) {
+			$d = apply_filters( 'wpml_post_language_details', null, $post->ID );
+			$l = is_array( $d ) ? (string) ( $d['locale'] ?? '' ) : '';
+		}
+		return '' !== $l ? str_replace( '_', '-', $l ) : get_bloginfo( 'language' );
+	}
+
 	/** Only public content: published, viewable, no password. */
 	public static function allowed( $id ) {
 		$ok = $id && 'publish' === get_post_status( $id ) && is_post_type_viewable( (string) get_post_type( $id ) ) && ! post_password_required( $id );
@@ -118,7 +130,7 @@ class Markdown {
 		$md .= 'title: ' . self::yaml( $title ) . "\n";
 		$md .= 'url: ' . self::yaml( get_permalink( $post ) ) . "\n";
 		$md .= 'description: ' . self::yaml( self::description( $post ) ) . "\n";
-		$md .= 'lang: ' . self::yaml( get_bloginfo( 'language' ) ) . "\n";
+		$md .= 'lang: ' . self::yaml( self::language( $post ) ) . "\n";
 		$md .= 'updated: ' . self::yaml( get_post_modified_time( 'c', false, $post ) ) . "\n";
 		$md .= "---\n\n# " . $title . "\n\n";
 		$md .= self::product_facts( $post );

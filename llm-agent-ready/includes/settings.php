@@ -69,6 +69,16 @@ class Settings {
 				'same_as'     => array(),
 				'extra'       => array(),
 			),
+			// Empty texts follow the SEO plugin. sections and items hold only what was edited.
+			'llms'           => array(
+				'enabled'   => false,
+				'title'     => '',
+				'summary'   => '',
+				'notes'     => '',
+				'only_lang' => false,
+				'sections'  => array(),
+				'items'     => array(),
+			),
 			'features'       => array(
 				'md_urls'       => true,
 				'agents_md'     => true,
@@ -121,6 +131,13 @@ class Settings {
 			'schema.hours'          => 'שעות פתיחה',
 			'schema.same_as'        => 'קישורי sameAs',
 			'schema.extra'          => 'שדות נוספים (JSON)',
+			'llms.enabled'          => 'ניהול llms.txt בתוסף',
+			'llms.title'            => 'כותרת הקובץ llms.txt',
+			'llms.summary'          => 'תקציר בקובץ llms.txt',
+			'llms.notes'            => 'טקסט נוסף בקובץ llms.txt',
+			'llms.only_lang'        => 'רק השפה הראשית ב-llms.txt',
+			'llms.sections'         => 'אזורים ב-llms.txt',
+			'llms.items'            => 'עמודים שנערכו ב-llms.txt',
 			'features.md_urls'      => 'דפי .md לכל עמוד',
 			'features.agents_md'    => 'מדריך agents.md',
 			'features.skill'        => 'קובץ Agent Skill',
@@ -272,6 +289,8 @@ class Settings {
 		}
 		$o['extra'] = is_array( $extra ) ? $extra : array( '__invalid' => true );
 
+		$out['llms'] = self::clean_llms( $in['llms'] );
+
 		foreach ( $out['features'] as $k => $_ ) {
 			$out['features'][ $k ] = self::bool( $in['features'][ $k ] );
 		}
@@ -280,6 +299,51 @@ class Settings {
 		$out['robots_txt']   = self::text( $in['robots_txt'], true );
 		$out['alert_email']  = self::text( $in['alert_email'] );
 		$out['delete_data']  = self::bool( $in['delete_data'] );
+		return $out;
+	}
+
+	public static function clean_llms( $v ) {
+		$out = self::defaults()['llms'];
+		$v   = array_merge( $out, is_array( $v ) ? $v : array() );
+		foreach ( array( 'enabled', 'only_lang' ) as $k ) {
+			$out[ $k ] = self::bool( $v[ $k ] );
+		}
+		$out['title']   = self::text( $v['title'] );
+		$out['summary'] = self::text( $v['summary'] );
+		$out['notes']   = self::text( $v['notes'], true );
+		// The screen sends one JSON field: a large site would exceed PHP's max_input_vars.
+		foreach ( array( 'sections', 'items' ) as $k ) {
+			$v[ $k ] = is_string( $v[ $k ] ) ? json_decode( $v[ $k ], true ) : $v[ $k ];
+			$v[ $k ] = is_array( $v[ $k ] ) ? $v[ $k ] : array();
+		}
+		foreach ( $v['sections'] as $k => $r ) {
+			if ( is_array( $r ) && preg_match( '/^(post|tax):[a-z0-9_\-]+$/', $k ) ) {
+				$out['sections'][ $k ] = array(
+					'on'    => self::bool( $r['on'] ?? false ),
+					'title' => self::text( $r['title'] ?? '' ),
+				);
+			}
+		}
+		foreach ( $v['items'] as $k => $r ) {
+			if ( ! is_array( $r ) || ! preg_match( '/^[pt]\d+$/', $k ) ) {
+				continue;
+			}
+			$e = array();
+			if ( isset( $r['on'] ) ) {
+				$e['on'] = self::bool( $r['on'] );
+			}
+			if ( isset( $r['title'] ) && '' !== self::text( $r['title'] ) ) {
+				$e['title'] = self::text( $r['title'] );
+			}
+			if ( isset( $r['desc'] ) ) {
+				$e['desc'] = self::text( $r['desc'] );
+			}
+			if ( $e ) {
+				$out['items'][ $k ] = $e;
+			}
+		}
+		ksort( $out['sections'] );
+		ksort( $out['items'] );
 		return $out;
 	}
 
@@ -377,6 +441,15 @@ class Settings {
 		return implode( "\n", $out );
 	}
 
+	private static function show_sections( $v ) {
+		$names = Llms::with( self::defaults()['llms'], array( Llms::class, 'sections' ) );
+		$out   = array();
+		foreach ( $v as $k => $r ) {
+			$out[] = ( $names[ $k ]['title'] ?? $k ) . ': ' . ( $r['on'] ? 'מוצג' : 'לא מוצג' ) . ( '' !== $r['title'] ? ', בכותרת "' . $r['title'] . '"' : '' );
+		}
+		return implode( "\n", $out );
+	}
+
 	/** Rows of label / before / after. */
 	public static function diff( $old, $new ) {
 		$out = array();
@@ -384,6 +457,19 @@ class Settings {
 			$a = self::path( $old, $path );
 			$b = self::path( $new, $path );
 			if ( $a !== $b ) {
+				if ( 'llms.items' === $path ) {
+					// Only the entries that change: the full list may hold hundreds.
+					$x = $a;
+					foreach ( $b as $k => $e ) {
+						if ( ( $x[ $k ] ?? null ) === $e ) {
+							unset( $a[ $k ], $b[ $k ] );
+						}
+					}
+					$a = Llms::describe( $a );
+					$b = Llms::describe( $b );
+				} elseif ( 'llms.sections' === $path ) {
+					list( $a, $b ) = array_map( array( __CLASS__, 'show_sections' ), array( $a, $b ) );
+				}
 				$out[] = array(
 					'path'  => $path,
 					'label' => $label,
