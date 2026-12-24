@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.4 – 2026-12-24
+
+- New option for small servers: discovery addresses that do not exist under `/.well-known/` get an immediate "not found" without loading WordPress. It writes an `.htaccess` file in that folder only, skips addresses that another plugin serves, checks itself and undoes the change if something is wrong. Off by default.
+- The check screen also looks at the cached copy of the home page, and warns when the Link headers are missing there.
+- After an old catalog file is deleted from the server, the plugin writes its own copy by itself.
+
 ## 3.1.3 – 2026-12-24
 
 - "Check again" on the Updates screen asks GitHub right away instead of using a copy that may be six hours old.
