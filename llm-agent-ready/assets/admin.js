@@ -3,7 +3,7 @@
 	var C = window.AgentReady, wrap = document.querySelector('.ar-wrap');
 	if (!wrap || !C) return;
 	var $ = function (id) { return document.getElementById(id); };
-	var FORM = ['identity', 'usage', 'skill', 'schema', 'features'];
+	var FORM = ['identity', 'usage', 'skill', 'schema', 'llms', 'features'];
 
 	/* Tabs */
 	var tabs = [].slice.call(document.querySelectorAll('.ar-tabs [data-tab]'));
@@ -32,6 +32,65 @@
 			else if (b.classList.contains('ar-up') && row.previousElementSibling) { rep.insertBefore(row, row.previousElementSibling); }
 		});
 	});
+
+	/* llms.txt: only what differs from the default is written to the hidden fields */
+	function llms() {
+		var ui = $('ar-llms-ui'), fs = $('ar-llms-sections'), fi = $('ar-llms-items'); if (!ui) return;
+		var secs = JSON.parse(fs.value || '{}'), items = JSON.parse(fi.value || '{}'), PAGE = 40, started = false;
+		var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+		var write = function () { fs.value = JSON.stringify(secs); fi.value = JSON.stringify(items); };
+		var send = function (what, more) { var d = {}; new FormData($('ar-form')).forEach(function (v, k) { if (k.indexOf('ar[') === 0) d[k] = v; }); return ajax(what, Object.assign(d, more || {})); };
+		function row(it) {
+			var r = el('div', 'ar-item'), e = items[it.key] || {}, c = el('input'), t = el('input'), d = el('textarea'), side = el('div', 'ar-item-text'), link = el('a', 'ar-item-url', it.url), back = el('button', 'button-link', 'חזרה לברירת המחדל'), why = el('span', 'ar-item-why', it.why);
+			var auto = !it.why;
+			c.type = 'checkbox'; c.checked = 'on' in e ? e.on : auto; c.setAttribute('aria-label', 'הצגה בקובץ: ' + it.title);
+			t.type = 'text'; t.dir = d.dir = 'auto'; t.value = 'title' in e ? e.title : it.title; d.rows = 2; d.value = 'desc' in e ? e.desc : it.desc; t.setAttribute('aria-label', 'כותרת'); d.setAttribute('aria-label', 'תיאור'); d.placeholder = 'ללא תיאור';
+			link.href = it.url; link.target = '_blank'; link.rel = 'noopener'; link.dir = 'ltr'; back.type = 'button';
+			var sync = function () {
+				var n = {}, tv = t.value.trim(), dv = d.value.replace(/\s*\n\s*/g, ' ').trim();
+				if (c.checked !== auto) n.on = c.checked;
+				if (tv && tv !== it.title) n.title = tv;
+				if (dv !== it.desc) n.desc = dv;
+				if (Object.keys(n).length) items[it.key] = n; else delete items[it.key];
+				back.hidden = !items[it.key]; r.classList.toggle('is-off', !c.checked); write();
+			};
+			[c, t, d].forEach(function (x) { x.addEventListener('input', sync); });
+			back.addEventListener('click', function () { c.checked = auto; t.value = it.title; d.value = it.desc; sync(); });
+			back.hidden = !items[it.key]; r.classList.toggle('is-off', !c.checked);
+			var foot = el('div', 'ar-item-foot'); foot.append(link, why, back); side.append(t, d, foot); r.append(c, side); return r;
+		}
+		function list(host, all) {
+			host.textContent = ''; var find = el('input', 'ar-find'), box = el('div'), more = el('button', 'button', 'הצגת עוד'), info = el('p', 'description'), n = PAGE; find.type = 'search'; find.placeholder = 'חיפוש לפי כותרת או כתובת'; find.setAttribute('aria-label', find.placeholder); more.type = 'button';
+			var draw = function () {
+				var q = find.value.trim().toLowerCase(), hit = all.filter(function (i) { return !q || (i.title + ' ' + i.text[0] + ' ' + i.url).toLowerCase().indexOf(q) > -1; });
+				box.textContent = ''; hit.slice(0, n).forEach(function (i) { box.appendChild(row(i)); });
+				more.hidden = hit.length <= n; info.textContent = 'מוצגים ' + Math.min(n, hit.length) + ' מתוך ' + hit.length + '.';
+			};
+			find.addEventListener('input', function () { n = PAGE; draw(); }); find.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+			more.addEventListener('click', function () { n += PAGE; draw(); }); host.append(find, info, box, more); draw();
+		}
+		function section(key, s, base) {
+			var w = el('div', 'ar-sec'), h = el('div', 'ar-row'), c = el('input'), t = el('input'), b = el('button', 'button', 'עמודים'), body = el('div', 'ar-sec-body'); if (key.indexOf('tax:') === 0) b.textContent = 'קטגוריות';
+			c.type = 'checkbox'; c.checked = s.on; c.setAttribute('aria-label', 'הצגת האזור ' + s.title); t.type = 'text'; t.dir = 'auto'; t.value = s.title; t.setAttribute('aria-label', 'כותרת האזור'); b.type = 'button'; body.hidden = true; b.setAttribute('aria-expanded', 'false');
+			var sync = function () { var tv = t.value.trim(); if (tv === base.title) tv = ''; if (c.checked === base.on && !tv) delete secs[key]; else secs[key] = { on: c.checked, title: tv }; write(); };
+			[c, t].forEach(function (x) { x.addEventListener('input', sync); });
+			b.addEventListener('click', async function () {
+				body.hidden = !body.hidden; b.setAttribute('aria-expanded', String(!body.hidden)); if (body.dataset.ok) return; body.dataset.ok = 1; body.textContent = 'טוען...';
+				try { list(body, await send('llms_items', { section: key })); } catch (e) { body.textContent = e.message; delete body.dataset.ok; }
+			});
+			h.append(c, t, b); w.append(h, body); return w;
+		}
+		async function start() {
+			if (started) return; started = true;
+			try {
+				var now = await send('llms_sections'), base = await ajax('llms_sections'); ui.textContent = '';
+				Object.keys(now).forEach(function (k) { ui.appendChild(section(k, now[k], base[k])); });
+			} catch (e) { ui.textContent = e.message; started = false; }
+		}
+		tabs.forEach(function (t) { if (t.dataset.tab === 'llms') { t.addEventListener('click', start); if (t.classList.contains('nav-tab-active')) start(); } });
+		var only = document.querySelector('input[type=checkbox][name="ar[llms][only_lang]"]'); if (only) only.addEventListener('change', function () { if (started) { started = false; start(); } });
+		$('ar-llms-preview').addEventListener('click', function () { busy(this, async function () { var o = $('ar-llms-out'); o.hidden = false; o.textContent = 'טוען...'; o.textContent = await send('llms_preview'); }, $('ar-llms-out')); });
+	}
 
 	/* Results table */
 	function table(host) {
@@ -69,6 +128,8 @@
 	if (location.origin !== new URL(C.home).origin && ($('ar-check') || $('ar-compare'))) {
 		var w = document.createElement('div'); w.className = 'notice notice-warning inline'; w.textContent = 'כתובת הניהול שונה מכתובת האתר, ולכן הבדיקות מהדפדפן עלולות להיכשל. כדאי להיכנס לניהול דרך ' + C.home; $('ar-check').parentNode.before(w);
 	}
+
+	llms();
 
 	/* ---- Compare old and new ---- */
 	function lineDiff(a, b) {
@@ -145,8 +206,13 @@
 		if (C.live) {
 			for (var i = 0; i < C.paths.length; i++) {
 				var p = C.paths[i], r = await get(abs(p));
-				if (r.status === 200 && r.type.indexOf('text/html') < 0) add('pass', 'קובץ זמין: ' + ltr(p)); else add('fail', 'קובץ לא זמין (' + r.status + '): ' + ltr(p));
+				if (r.status === 200 && r.type.indexOf('text/html') < 0) {
+					var now = await get(abs(p) + '?ar_check=' + Math.random().toString(36).slice(2));
+					if (now.status === 200 && now.body !== r.body) add('warn', 'קובץ זמין, אבל השרת מגיש עותק ישן מהמטמון: ' + ltr(p) + '. צריך לנקות את המטמון של השרת (Engintron או Nginx) או של Cloudflare.');
+					else add('pass', 'קובץ זמין: ' + ltr(p));
+				} else add('fail', 'קובץ לא זמין (' + r.status + '): ' + ltr(p));
 			}
+			if (C.llmsFile) add('fail', 'קובץ llms.txt פיזי בשרת מוגש במקום הקובץ של התוסף. צריך לכבות את יצירת llms.txt בתוסף ה-SEO, או למחוק את הקובץ.');
 			if (C.on.llms) { var l = await get(abs('/llms.txt')); if (l.status === 200 && l.type.indexOf('text/html') < 0) add('pass', 'קובץ llms.txt קיים.'); else add('fail', 'קובץ llms.txt לא קיים. יש להפעיל אותו בתוסף ה-SEO, או לכבות את ההפניה אליו.'); }
 			var s = await get(abs(C.sitemap)); add(s.status === 200 ? 'pass' : 'fail', 'מפת האתר ' + ltr(C.sitemap) + (s.status === 200 ? ' זמינה.' : ' לא זמינה (' + s.status + ').'));
 		} else add('warn', 'התוסף עדיין לא פעיל באתר, ולכן נבדקו רק עמודי ה-HTML.');
